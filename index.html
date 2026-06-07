@@ -1,1 +1,530 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ernährungstagebuch & Kalorienzähler</title>
+    <!-- Tailwind CSS für das Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome für Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#10b981', // Emerald 500
+                        primaryHover: '#059669', // Emerald 600
+                        bgLight: '#f3f4f6', // Gray 100
+                        cardBg: '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            background-color: theme('colors.bgLight');
+            color: #1f2937; /* Gray 800 */
+        }
+        
+        /* Sanfter Übergang für Buttons */
+        .btn-transition {
+            transition: all 0.2s ease-in-out;
+        }
 
+        /* Verstecke Pfeile bei Nummern-Inputs */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield; /* Firefox */
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* Animation für neue Einträge */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .entry-item {
+            animation: fadeIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col items-center py-8 px-4 sm:px-6 lg:px-8">
+
+    <main class="w-full max-w-3xl flex-grow">
+        
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">
+                <i class="fa-solid fa-apple-whole text-primary mr-2"></i>Ernährungstagebuch
+            </h1>
+            <p class="text-gray-500">Tracke deine Mahlzeiten und behalte deine Kalorien im Blick.</p>
+        </header>
+
+        <section class="bg-cardBg rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-800">Tagesübersicht</h2>
+                <!-- Datumsauswahl (simuliert für heute) -->
+                <div class="text-sm font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full" id="currentDateDisplay">
+                    Heute
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                <!-- Zielkalorien -->
+                <div class="p-4 bg-gray-50 rounded-xl relative group cursor-pointer transition hover:shadow-md" onclick="openGoalModal()" title="Ziel ändern">
+                    <p class="text-sm text-gray-500 mb-1">Tagesziel</p>
+                    <p class="text-2xl font-bold text-gray-800" id="goalCaloriesDisplay">2000 <span class="text-sm font-normal text-gray-500">kcal</span></p>
+                    <!-- Edit Button Overlay -->
+                    <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-pen text-gray-400 text-xs"></i>
+                    </div>
+                </div>
+                
+                <!-- Konsumierte Kalorien -->
+                <div class="p-4 bg-blue-50 rounded-xl">
+                    <p class="text-sm text-blue-600 mb-1">Gegessen</p>
+                    <p class="text-2xl font-bold text-blue-800" id="consumedCaloriesDisplay">0 <span class="text-sm font-normal text-blue-600">kcal</span></p>
+                </div>
+                
+                <!-- Verbleibende Kalorien -->
+                <div class="p-4 bg-green-50 rounded-xl" id="remainingContainer">
+                    <p class="text-sm text-green-600 mb-1" id="remainingLabel">Verbleibend</p>
+                    <p class="text-2xl font-bold text-green-800" id="remainingCaloriesDisplay">2000 <span class="text-sm font-normal text-green-600">kcal</span></p>
+                </div>
+            </div>
+
+            <!-- Fortschrittsbalken -->
+            <div class="mt-6">
+                <div class="flex justify-between text-xs text-gray-500 mb-1">
+                    <span>0</span>
+                    <span id="progressBarGoalLabel">2000 kcal</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                    <div id="calorieProgressBar" class="bg-primary h-3 rounded-full btn-transition" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-cardBg rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4 border-b pb-2">Lebensmittel hinzufügen</h2>
+            
+            <form id="addEntryForm" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Name des Lebensmittels -->
+                    <div class="col-span-1 sm:col-span-2">
+                        <label for="foodName" class="block text-sm font-medium text-gray-700 mb-1">Lebensmittel suchen</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-magnifying-glass text-gray-400"></i>
+                            </div>
+                            <input type="text" id="foodName" list="foodList" required placeholder="z.B. Apfel, Haferflocken..." class="pl-10 w-full rounded-lg border-gray-300 border px-4 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none btn-transition" autocomplete="off">
+                            <datalist id="foodList"></datalist>
+                        </div>
+                        <p id="foodError" class="text-red-500 text-xs mt-1 hidden">Bitte wähle ein Lebensmittel aus der vorgeschlagenen Liste.</p>
+                    </div>
+                    
+                    <!-- Menge -->
+                    <div class="col-span-1 sm:col-span-2">
+                        <label for="foodAmount" class="block text-sm font-medium text-gray-700 mb-1">Menge (in Gramm)</label>
+                        <div class="relative">
+                            <input type="number" id="foodAmount" required min="1" max="5000" placeholder="100" class="w-full rounded-lg border-gray-300 border px-4 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none btn-transition text-right pr-12">
+                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                <span class="text-gray-500 text-sm">g</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button type="submit" class="w-full bg-primary hover:bg-primaryHover text-white font-medium py-2.5 px-4 rounded-lg btn-transition flex justify-center items-center gap-2 mt-2">
+                    <i class="fa-solid fa-plus"></i> Hinzufügen
+                </button>
+            </form>
+        </section>
+
+        <section>
+            <div class="flex justify-between items-end mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Heutige Einträge</h2>
+                <button id="clearAllBtn" onclick="openConfirmModal()" class="text-sm text-red-500 hover:text-red-700 font-medium btn-transition hidden">
+                    Alle löschen
+                </button>
+            </div>
+            
+            <!-- Hier werden die Einträge gerendert -->
+            <div id="entriesList" class="space-y-3">
+                <!-- Leerer Zustand -->
+                <div id="emptyState" class="text-center py-12 bg-cardBg rounded-2xl border border-dashed border-gray-300">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 text-gray-400 mb-4">
+                        <i class="fa-solid fa-carrot text-2xl"></i>
+                    </div>
+                    <h3 class="text-gray-600 font-medium">Noch keine Einträge heute</h3>
+                    <p class="text-gray-400 text-sm mt-1">Füge deine erste Mahlzeit oben hinzu.</p>
+                </div>
+            </div>
+        </section>
+        
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-12 text-center text-sm text-gray-400 pb-4">
+        <p>Ernährungstagebuch &copy; <span id="year"></span></p>
+    </footer>
+
+    <!-- Modal für Tagesziel -->
+    <div id="goalModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity opacity-0">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 transform scale-95 transition-transform" id="goalModalContent">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Tagesziel anpassen</h3>
+            <p class="text-sm text-gray-500 mb-4">Wie viele Kalorien möchtest du pro Tag zu dir nehmen?</p>
+            
+            <div class="relative mb-6">
+                <input type="number" id="newGoalInput" min="500" max="10000" class="w-full rounded-lg border-gray-300 border px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary outline-none text-xl text-center">
+                <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                    <span class="text-gray-500">kcal</span>
+                </div>
+            </div>
+            
+            <div class="flex space-x-3">
+                <button onclick="closeGoalModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-lg btn-transition">
+                    Abbrechen
+                </button>
+                <button onclick="saveNewGoal()" class="flex-1 bg-primary hover:bg-primaryHover text-white font-medium py-2 px-4 rounded-lg btn-transition">
+                    Speichern
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal für Bestätigung (Alle löschen) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity opacity-0">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 transform scale-95 transition-transform" id="confirmModalContent">
+            <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-500 mb-4 mx-auto">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2 text-center">Alle Einträge löschen?</h3>
+            <p class="text-sm text-gray-500 mb-6 text-center">Möchtest du wirklich alle heutigen Einträge unwiderruflich löschen?</p>
+            
+            <div class="flex space-x-3">
+                <button onclick="closeConfirmModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-lg btn-transition">
+                    Abbrechen
+                </button>
+                <button onclick="executeClearAll()" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-lg btn-transition">
+                    Ja, löschen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management & Datenbank ---
+        let dailyGoal = parseInt(localStorage.getItem('calorieGoal')) || 2000;
+        let entries = JSON.parse(localStorage.getItem('calorieEntries')) || [];
+        
+        // Lokale Lebensmittel-Datenbank (Werte pro 100g)
+        const foodDatabase = [
+            { name: "Apfel", calories: 52, protein: 0.3, carbs: 13.8, fat: 0.2 },
+            { name: "Banane", calories: 89, protein: 1.1, carbs: 22.8, fat: 0.3 },
+            { name: "Haferflocken", calories: 372, protein: 13.5, carbs: 58.7, fat: 7.0 },
+            { name: "Hähnchenbrust", calories: 165, protein: 31.0, carbs: 0.0, fat: 3.6 },
+            { name: "Reis (gekocht)", calories: 130, protein: 2.7, carbs: 28.0, fat: 0.3 },
+            { name: "Nudeln (gekocht)", calories: 158, protein: 5.8, carbs: 31.0, fat: 0.9 },
+            { name: "Ei", calories: 155, protein: 13.0, carbs: 1.1, fat: 11.0 },
+            { name: "Vollkornbrot", calories: 250, protein: 10.0, carbs: 39.0, fat: 4.0 },
+            { name: "Milch (3,5%)", calories: 64, protein: 3.3, carbs: 4.8, fat: 3.5 },
+            { name: "Magerquark", calories: 68, protein: 12.0, carbs: 3.9, fat: 0.2 },
+            { name: "Lachs", calories: 208, protein: 20.0, carbs: 0.0, fat: 13.0 },
+            { name: "Brokkoli", calories: 34, protein: 2.8, carbs: 4.0, fat: 0.4 },
+            { name: "Kartoffel (gekocht)", calories: 86, protein: 2.0, carbs: 20.0, fat: 0.1 },
+            { name: "Käse (Gouda)", calories: 356, protein: 25.0, carbs: 0.0, fat: 28.0 },
+            { name: "Olivenöl", calories: 884, protein: 0.0, carbs: 0.0, fat: 100.0 },
+            { name: "Tomate", calories: 18, protein: 0.9, carbs: 3.9, fat: 0.2 },
+            { name: "Gurke", calories: 15, protein: 0.6, carbs: 3.6, fat: 0.1 },
+            { name: "Mandel", calories: 579, protein: 21.0, carbs: 22.0, fat: 50.0 },
+            { name: "Joghurt (Natur, 1.5%)", calories: 47, protein: 4.0, carbs: 5.0, fat: 1.5 },
+            { name: "Pizza (Margherita)", calories: 266, protein: 11.0, carbs: 33.0, fat: 10.0 }
+        ];
+        
+        // --- DOM Elemente ---
+        const foodNameInput = document.getElementById('foodName');
+        const foodAmountInput = document.getElementById('foodAmount');
+        const foodListDatalist = document.getElementById('foodList');
+        const foodError = document.getElementById('foodError');
+        const addEntryForm = document.getElementById('addEntryForm');
+        
+        const goalCaloriesDisplay = document.getElementById('goalCaloriesDisplay');
+        const consumedCaloriesDisplay = document.getElementById('consumedCaloriesDisplay');
+        const remainingCaloriesDisplay = document.getElementById('remainingCaloriesDisplay');
+        const remainingContainer = document.getElementById('remainingContainer');
+        const remainingLabel = document.getElementById('remainingLabel');
+        const calorieProgressBar = document.getElementById('calorieProgressBar');
+        const progressBarGoalLabel = document.getElementById('progressBarGoalLabel');
+        
+        const entriesList = document.getElementById('entriesList');
+        const emptyState = document.getElementById('emptyState');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        
+        const goalModal = document.getElementById('goalModal');
+        const goalModalContent = document.getElementById('goalModalContent');
+        const newGoalInput = document.getElementById('newGoalInput');
+
+        const confirmModal = document.getElementById('confirmModal');
+        const confirmModalContent = document.getElementById('confirmModalContent');
+
+        // --- Initialisierung ---
+        function init() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDateDisplay').textContent = new Date().toLocaleDateString('de-DE', options);
+            document.getElementById('year').textContent = new Date().getFullYear();
+
+            // Datalist mit Lebensmittel-Datenbank füllen
+            foodDatabase.forEach(food => {
+                const option = document.createElement('option');
+                option.value = food.name;
+                foodListDatalist.appendChild(option);
+            });
+
+            updateDashboard();
+            renderEntries();
+        }
+
+        // --- Dashboard Update Logik ---
+        function updateDashboard() {
+            const consumed = entries.reduce((total, entry) => total + entry.calories, 0);
+            const remaining = dailyGoal - consumed;
+            
+            goalCaloriesDisplay.innerHTML = `${dailyGoal} <span class="text-sm font-normal text-gray-500">kcal</span>`;
+            consumedCaloriesDisplay.innerHTML = `${consumed} <span class="text-sm font-normal text-blue-600">kcal</span>`;
+            progressBarGoalLabel.textContent = `${dailyGoal} kcal`;
+            
+            if (remaining >= 0) {
+                remainingLabel.textContent = "Verbleibend";
+                remainingLabel.className = "text-sm text-green-600 mb-1";
+                remainingContainer.className = "p-4 bg-green-50 rounded-xl transition-colors duration-300";
+                remainingCaloriesDisplay.innerHTML = `${remaining} <span class="text-sm font-normal text-green-600">kcal</span>`;
+                remainingCaloriesDisplay.className = "text-2xl font-bold text-green-800";
+            } else {
+                remainingLabel.textContent = "Überzogen";
+                remainingLabel.className = "text-sm text-red-600 mb-1";
+                remainingContainer.className = "p-4 bg-red-50 rounded-xl transition-colors duration-300";
+                remainingCaloriesDisplay.innerHTML = `${Math.abs(remaining)} <span class="text-sm font-normal text-red-600">kcal</span>`;
+                remainingCaloriesDisplay.className = "text-2xl font-bold text-red-800";
+            }
+
+            let percentage = (consumed / dailyGoal) * 100;
+            if (percentage > 100) percentage = 100;
+            
+            calorieProgressBar.style.width = `${percentage}%`;
+            
+            if (percentage >= 100) {
+                calorieProgressBar.classList.remove('bg-primary');
+                calorieProgressBar.classList.add('bg-red-500');
+            } else {
+                calorieProgressBar.classList.remove('bg-red-500');
+                calorieProgressBar.classList.add('bg-primary');
+            }
+        }
+
+        // --- Einträge rendern ---
+        function renderEntries() {
+            entriesList.innerHTML = '';
+            
+            if (entries.length === 0) {
+                entriesList.appendChild(emptyState);
+                emptyState.style.display = 'block';
+                clearAllBtn.classList.add('hidden');
+                return;
+            }
+            
+            emptyState.style.display = 'none';
+            clearAllBtn.classList.remove('hidden');
+
+            const reversedEntries = [...entries].reverse();
+
+            reversedEntries.forEach((entry, index) => {
+                const originalIndex = entries.length - 1 - index;
+                const entryEl = document.createElement('div');
+                entryEl.className = 'entry-item bg-white border border-gray-100 rounded-xl p-4 flex justify-between items-center shadow-sm hover:shadow-md transition-shadow';
+                
+                const timeString = new Date(entry.timestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+                entryEl.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-leaf text-primary"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-medium text-gray-800">${entry.name} <span class="text-sm text-gray-500 font-normal">(${entry.amount || '?'}g)</span></h4>
+                            <div class="flex flex-wrap gap-2 mt-1 mb-1">
+                                <span class="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">Protein: ${entry.protein || 0}g</span>
+                                <span class="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-medium">KH: ${entry.carbs || 0}g</span>
+                                <span class="text-xs bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full font-medium">Fett: ${entry.fat || 0}g</span>
+                            </div>
+                            <div class="text-xs text-gray-400">
+                                ${timeString}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="font-semibold text-gray-700">${entry.calories} kcal</span>
+                        <button onclick="deleteEntry(${originalIndex})" class="w-8 h-8 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center btn-transition" title="Eintrag löschen">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                `;
+                entriesList.appendChild(entryEl);
+            });
+        }
+
+        // --- Interaktionen & Daten ---
+        addEntryForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = foodNameInput.value.trim();
+            const amount = parseInt(foodAmountInput.value);
+            
+            // Suche das Lebensmittel in der Datenbank (case-insensitive)
+            const foodItem = foodDatabase.find(f => f.name.toLowerCase() === name.toLowerCase());
+            
+            if (!foodItem) {
+                foodError.classList.remove('hidden');
+                return;
+            } else {
+                foodError.classList.add('hidden');
+            }
+            
+            if (isNaN(amount) || amount <= 0) return;
+            
+            // Berechne Nährwerte basierend auf der Menge (Werte in DB sind pro 100g)
+            const calcMacro = (val) => Math.round((val * amount) / 100 * 10) / 10;
+            const calcCalories = (val) => Math.round((val * amount) / 100);
+
+            const newEntry = {
+                name: foodItem.name,
+                amount: amount,
+                calories: calcCalories(foodItem.calories),
+                protein: calcMacro(foodItem.protein),
+                carbs: calcMacro(foodItem.carbs),
+                fat: calcMacro(foodItem.fat),
+                timestamp: new Date().getTime()
+            };
+            
+            entries.push(newEntry);
+            saveData();
+            
+            foodNameInput.value = '';
+            foodAmountInput.value = '';
+            foodNameInput.focus();
+            
+            updateDashboard();
+            renderEntries();
+        });
+
+        window.deleteEntry = function(index) {
+            entries.splice(index, 1);
+            saveData();
+            updateDashboard();
+            renderEntries();
+        };
+
+        function saveData() {
+            localStorage.setItem('calorieEntries', JSON.stringify(entries));
+            localStorage.setItem('calorieGoal', dailyGoal);
+        }
+
+        // --- Modal Logik: Bestätigung "Alle Löschen" ---
+        window.openConfirmModal = function() {
+            confirmModal.classList.remove('hidden');
+            setTimeout(() => {
+                confirmModal.classList.remove('opacity-0');
+                confirmModalContent.classList.remove('scale-95');
+                confirmModalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        window.closeConfirmModal = function() {
+            confirmModal.classList.add('opacity-0');
+            confirmModalContent.classList.remove('scale-100');
+            confirmModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                confirmModal.classList.add('hidden');
+            }, 300);
+        }
+
+        window.executeClearAll = function() {
+            entries = [];
+            saveData();
+            updateDashboard();
+            renderEntries();
+            closeConfirmModal();
+        }
+
+        confirmModal.addEventListener('click', function(e) {
+            if (e.target === confirmModal) closeConfirmModal();
+        });
+
+        // --- Modal Logik: Kalorienziel ---
+        window.openGoalModal = function() {
+            newGoalInput.value = dailyGoal;
+            goalModal.classList.remove('hidden');
+            setTimeout(() => {
+                goalModal.classList.remove('opacity-0');
+                goalModalContent.classList.remove('scale-95');
+                goalModalContent.classList.add('scale-100');
+                newGoalInput.focus();
+            }, 10);
+        }
+
+        window.closeGoalModal = function() {
+            goalModal.classList.add('opacity-0');
+            goalModalContent.classList.remove('scale-100');
+            goalModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                goalModal.classList.add('hidden');
+            }, 300);
+        }
+
+        window.saveNewGoal = function() {
+            const newGoal = parseInt(newGoalInput.value);
+            if (!isNaN(newGoal) && newGoal > 0) {
+                dailyGoal = newGoal;
+                saveData();
+                updateDashboard();
+                closeGoalModal();
+            }
+        }
+
+        goalModal.addEventListener('click', function(e) {
+            if (e.target === goalModal) closeGoalModal();
+        });
+
+        // --- Start ---
+        init();
+    </script>
+</body>
+</html>
